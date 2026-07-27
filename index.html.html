@@ -1,0 +1,1864 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>小说章节处理工具</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;600;700&display=swap');
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: 'Noto Sans SC', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; background: linear-gradient(135deg, #f0f4ff 0%, #f8fafc 30%, #fef7ee 70%, #fdf2f8 100%); color: #334155; padding: 16px; max-width: 620px; margin: 0 auto; min-height: 100vh; }
+h1 { text-align: center; background: linear-gradient(135deg, #1e3a5f 0%, #3b82f6 50%, #7c3aed 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; margin-bottom: 4px; font-size: 26px; font-weight: 700; letter-spacing: -0.5px; }
+.subtitle { text-align: center; color: #94a3b8; font-size: 13px; margin-bottom: 24px; font-weight: 500; }
+.header-glow { width: 80px; height: 4px; background: linear-gradient(90deg, #3b82f6, #8b5cf6, #ec4899); border-radius: 2px; margin: 0 auto 20px; }
+.card { background: rgba(255,255,255,0.85); backdrop-filter: blur(10px); border-radius: 14px; padding: 18px; margin-bottom: 14px; box-shadow: 0 4px 20px rgba(0,0,0,0.05), 0 1px 3px rgba(0,0,0,0.03); border: 1px solid rgba(255,255,255,0.6); transition: transform 0.2s, box-shadow 0.2s; }
+.card:hover { transform: translateY(-1px); box-shadow: 0 8px 30px rgba(0,0,0,0.08), 0 2px 6px rgba(0,0,0,0.04); }
+.card-title { font-size: 15px; font-weight: 600; color: #1e293b; margin-bottom: 14px; display: flex; align-items: center; gap: 8px; padding-bottom: 10px; border-bottom: 1px solid #f1f5f9; }
+.upload-area { border: 2px dashed #c7d2fe; border-radius: 12px; padding: 32px 24px; text-align: center; cursor: pointer; transition: all 0.3s; background: linear-gradient(135deg, #eef2ff 0%, #f5f3ff 100%); position: relative; overflow: hidden; }
+.upload-area::after { content: ''; position: absolute; top: -50%; left: -50%; width: 200%; height: 200%; background: radial-gradient(circle, rgba(59,130,246,0.05) 0%, transparent 70%); opacity: 0; transition: opacity 0.3s; }
+.upload-area:hover { border-color: #6366f1; background: linear-gradient(135deg, #e0e7ff 0%, #ede9fe 100%); transform: scale(1.01); }
+.upload-area:hover::after { opacity: 1; }
+.upload-area input { display: none; }
+.upload-text { color: #475569; font-size: 14px; margin-top: 10px; font-weight: 500; }
+.upload-hint { color: #94a3b8; font-size: 12px; margin-top: 6px; }
+.file-list { margin-top: 12px; }
+.file-item { display: flex; align-items: center; padding: 10px 14px; background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%); border-radius: 10px; margin-bottom: 8px; font-size: 14px; border: 1px solid #e2e8f0; transition: all 0.2s; }
+.file-item:hover { border-color: #c7d2fe; background: linear-gradient(135deg, #eef2ff 0%, #f5f3ff 100%); }
+.file-item .name { color: #334155; word-break: break-all; flex: 1; }
+.file-item .size { color: #94a3b8; font-size: 12px; margin-left: 8px; white-space: nowrap; }
+.file-item .remove { color: #ef4444; cursor: pointer; font-size: 12px; margin-left: 8px; padding: 4px; border-radius: 4px; transition: background 0.2s; }
+.file-item .remove:hover { background: #fef2f2; }
+.file-item .move { color: #3b82f6; cursor: pointer; font-size: 12px; margin-left: 4px; padding: 4px; border-radius: 4px; transition: background 0.2s; }
+.file-item .move:hover { background: #eff6ff; }
+label { display: block; font-size: 14px; color: #475569; margin-bottom: 6px; font-weight: 500; }
+input[type="text"], input[type="number"], select, textarea { width: 100%; padding: 10px 14px; border: 1px solid #e2e8f0; border-radius: 10px; font-size: 14px; background: #fff; font-family: inherit; transition: all 0.2s; }
+input[type="text"]:focus, input[type="number"]:focus, select:focus, textarea:focus { outline: none; border-color: #6366f1; box-shadow: 0 0 0 3px rgba(99,102,241,0.1); }
+textarea { min-height: 100px; resize: vertical; line-height: 1.6; }
+.btn { width: 100%; padding: 14px; border: none; border-radius: 12px; font-size: 16px; font-weight: 600; cursor: pointer; transition: all 0.3s; margin-top: 8px; position: relative; overflow: hidden; }
+.btn::after { content: ''; position: absolute; top: 0; left: -100%; width: 100%; height: 100%; background: linear-gradient(90deg, transparent, rgba(255,255,255,0.2), transparent); transition: left 0.5s; }
+.btn:hover::after { left: 100%; }
+.btn:hover { transform: translateY(-2px); box-shadow: 0 8px 25px rgba(0,0,0,0.15); }
+.btn:active { transform: translateY(0); }
+.btn-primary { background: linear-gradient(135deg, #3b82f6 0%, #6366f1 100%); color: #fff; }
+.btn-success { background: linear-gradient(135deg, #10b981 0%, #06b6d4 100%); color: #fff; }
+.btn-warning { background: linear-gradient(135deg, #f59e0b 0%, #f97316 100%); color: #fff; }
+.btn-secondary { background: linear-gradient(135deg, #64748b 0%, #475569 100%); color: #fff; }
+.btn-purple { background: linear-gradient(135deg, #8b5cf6 0%, #a855f7 100%); color: #fff; }
+.result { margin-top: 16px; }
+.result-item { background: linear-gradient(135deg, #f0fdf4 0%, #ecfdf5 100%); border: 1px solid #a7f3d0; border-radius: 10px; padding: 14px; margin-bottom: 10px; transition: all 0.2s; }
+.result-item:hover { transform: translateX(2px); }
+.result-item.error { background: linear-gradient(135deg, #fef2f2 0%, #fff1f2 100%); border-color: #fecaca; }
+.result-title { font-weight: 600; color: #065f46; margin-bottom: 4px; }
+.result-item.error .result-title { color: #991b1b; }
+.result-info { font-size: 13px; color: #059669; }
+.result-item.error .result-info { color: #dc2626; }
+.download-link { display: inline-block; margin-top: 8px; padding: 8px 16px; background: linear-gradient(135deg, #3b82f6 0%, #6366f1 100%); color: #fff; text-decoration: none; border-radius: 8px; font-size: 14px; border: none; cursor: pointer; transition: all 0.2s; }
+.download-link:hover { transform: translateY(-1px); box-shadow: 0 4px 12px rgba(59,130,246,0.3); }
+.tabs { display: flex; gap: 6px; margin-bottom: 18px; flex-wrap: wrap; }
+.tab { flex: 1; padding: 10px 8px; text-align: center; background: rgba(255,255,255,0.7); border-radius: 10px; cursor: pointer; font-size: 13px; font-weight: 500; color: #64748b; border: 1px solid #e2e8f0; min-width: 75px; transition: all 0.3s; backdrop-filter: blur(5px); }
+.tab:hover { background: rgba(255,255,255,0.95); border-color: #c7d2fe; color: #4f46e5; transform: translateY(-1px); }
+.tab.active { background: linear-gradient(135deg, #3b82f6 0%, #6366f1 100%); color: #fff; border-color: transparent; box-shadow: 0 4px 15px rgba(59,130,246,0.3); }
+.tab-content { display: none; }
+.tab-content.active { display: block; animation: fadeIn 0.3s ease; }
+@keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+.chapter-count { color: #3b82f6; font-weight: 600; }
+.range-hint { font-size: 12px; color: #94a3b8; margin-top: 4px; }
+.preview-box { background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%); color: #e2e8f0; padding: 14px; border-radius: 10px; font-size: 13px; line-height: 1.6; max-height: 350px; overflow-y: auto; white-space: pre-wrap; word-break: break-all; margin-top: 10px; border: 1px solid #334155; }
+.preview-box .match { color: #4ade80; font-weight: 600; }
+.preview-box .nomatch { color: #94a3b8; }
+.small-btn { padding: 8px 16px; border: none; border-radius: 8px; font-size: 14px; cursor: pointer; margin-top: 8px; font-weight: 500; transition: all 0.2s; }
+.small-btn:hover { transform: translateY(-1px); }
+.tip { font-size: 12px; color: #78716c; margin-top: 8px; padding: 10px 12px; background: linear-gradient(135deg, #fefce8 0%, #fef9c3 100%); border-radius: 8px; border-left: 3px solid #eab308; }
+.clear-btn { float: right; font-size: 12px; color: #ef4444; cursor: pointer; background: none; border: none; font-weight: 500; padding: 2px 6px; border-radius: 4px; transition: background 0.2s; }
+.clear-btn:hover { background: #fef2f2; }
+.epub-meta { display: grid; gap: 10px; }
+.epub-meta-row { display: grid; grid-template-columns: 80px 1fr; align-items: center; gap: 8px; }
+.epub-meta-row label { margin-bottom: 0; font-size: 13px; }
+.epub-cover-preview { width: 120px; height: 160px; background: linear-gradient(135deg, #f1f5f9 0%, #e2e8f0 100%); border-radius: 10px; display: flex; align-items: center; justify-content: center; color: #94a3b8; font-size: 12px; overflow: hidden; margin-top: 8px; border: 2px dashed #cbd5e1; }
+.epub-cover-preview img { width: 100%; height: 100%; object-fit: cover; border-radius: 8px; }
+.format-badge { display: inline-block; padding: 3px 10px; background: linear-gradient(135deg, #ede9fe 0%, #f5f3ff 100%); color: #7c3aed; border-radius: 20px; font-size: 12px; font-weight: 600; margin-left: 6px; border: 1px solid #ddd6fe; }
+.checkbox-group { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 8px; }
+.checkbox-item { display: flex; align-items: center; gap: 6px; font-size: 13px; color: #475569; cursor: pointer; padding: 8px 12px; border-radius: 8px; background: #f8fafc; border: 1px solid #e2e8f0; transition: all 0.2s; }
+.checkbox-item:hover { border-color: #c7d2fe; background: #eef2ff; }
+.checkbox-item input { width: auto; }
+.footer-copyright { background: linear-gradient(135deg, #0f172a 0%, #1e293b 50%, #334155 100%); color: #94a3b8; padding: 24px 20px; border-radius: 16px; text-align: center; font-size: 13px; margin-top: 24px; margin-bottom: 20px; position: relative; overflow: hidden; }
+.footer-copyright::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 3px; background: linear-gradient(90deg, #3b82f6, #8b5cf6, #ec4899, #f59e0b); }
+.footer-copyright .warning { color: #f87171; font-weight: 600; font-size: 14px; margin-bottom: 10px; }
+.footer-copyright .auth-tag { display: inline-block; background: linear-gradient(135deg, #059669 0%, #10b981 100%); color: #fff; padding: 4px 14px; border-radius: 20px; font-size: 12px; font-weight: 700; margin-bottom: 10px; box-shadow: 0 4px 15px rgba(5,150,105,0.3); }
+.footer-copyright .author { color: #e2e8f0; font-weight: 600; margin-bottom: 8px; font-size: 15px; }
+.footer-copyright .contact { color: #64748b; font-size: 12px; }
+.footer-copyright .contact span { color: #38bdf8; margin: 0 6px; }
+.footer-copyright .mushroom-emoji { font-size: 24px; margin-bottom: 8px; }
+.tab-copyright { background: linear-gradient(135deg, #fefce8 0%, #fef9c3 100%); border: 1px dashed #fde68a; border-radius: 10px; padding: 12px; text-align: center; font-size: 12px; color: #78716c; margin-top: 16px; }
+.tab-copyright .tab-warning { color: #dc2626; font-weight: 600; }
+.tab-copyright .tab-author { color: #44403c; font-weight: 700; }
+.auth-banner { position: relative; padding: 10px 14px 10px 18px; background: linear-gradient(135deg, #fef2f2 0%, #fff7ed 50%, #fefce8 100%); border: 1px solid #fed7aa; border-radius: 10px; margin-bottom: 14px; font-size: 12px; color: #78716c; text-align: center; overflow: hidden; }
+.auth-banner::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: linear-gradient(180deg, #dc2626 0%, #f59e0b 100%); border-radius: 10px 0 0 10px; }
+.auth-banner .shield { display: inline-block; background: linear-gradient(135deg, #dc2626 0%, #b91c1c 100%); color: #fff; font-size: 10px; font-weight: 700; padding: 2px 8px; border-radius: 4px; margin-right: 6px; letter-spacing: 1px; box-shadow: 0 2px 6px rgba(220,38,38,0.3); }
+.auth-banner .author-name { color: #44403c; font-weight: 700; }
+.auth-banner .contact-info { color: #a8a29e; }
+.auth-banner .lock-icon { color: #dc2626; margin-right: 2px; }
+.top-badge { display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px; background: linear-gradient(135deg, #fef2f2 0%, #fff7ed 100%); border: 1px solid #fecaca; border-radius: 20px; font-size: 11px; color: #991b1b; font-weight: 500; margin: 0 auto 16px; }
+.top-badge .dot { width: 6px; height: 6px; background: #dc2626; border-radius: 50%; animation: pulse 2s infinite; }
+@keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
+.version-tag { display: inline-block; padding: 2px 8px; background: linear-gradient(135deg, #dbeafe 0%, #ede9fe 100%); color: #4f46e5; border-radius: 20px; font-size: 11px; font-weight: 600; margin-left: 6px; vertical-align: middle; }
+</style>
+</head>
+<body>
+
+<div class="top-badge"><span class="dot"></span>蘑菇菇出品 · 正版授权 · 禁止二次倒卖</div>
+<h1>&#128218; 小说章节处理工具</h1>
+<div class="header-glow"></div>
+<p class="subtitle">格式转换 · 合并 · 拆分 · 导出EPUB · 去水印 · 清乱码 · 纯本地运行</p>
+
+<div class="tabs">
+  <button class="tab active" onclick="switchTab('convert', this)">&#128196; 格式转换</button>
+  <button class="tab" onclick="switchTab('merge', this)">&#128279; 合并文件</button>
+  <button class="tab" onclick="switchTab('split', this)">&#9986;&#65039; 拆分文件</button>
+  <button class="tab" onclick="switchTab('epub', this)">&#128214; 导出EPUB</button>
+  <button class="tab" onclick="switchTab('watermark', this)">&#128683; 去水印</button>
+  <button class="tab" onclick="switchTab('garbage', this)">&#129529; 清乱码</button>
+</div>
+
+<div id="tab-convert" class="tab-content active">
+  <div class="auth-banner">
+    <span class="shield">&#128737;&#65039; 正版</span>
+    <span class="lock-icon">&#128275;</span><b style="color:#dc2626;">禁止二次倒卖</b>
+    <span style="margin:0 6px;color:#d6d3d1;">|</span>
+    <span class="author-name">&#127812; 蘑菇菇</span>
+    <span style="margin:0 6px;color:#d6d3d1;">|</span>
+    <span class="contact-info">QQ 3920442148</span>
+  </div>
+  <div class="card">
+    <div class="card-title">&#128228; 上传文件 <button class="clear-btn" onclick="clearFiles('convert')">&#128465;&#65039; 清空</button></div>
+    <div class="upload-area" onclick="document.getElementById('convertInput').click()">
+      <input type="file" id="convertInput" accept=".txt" multiple onchange="handleConvertFiles(event)">
+      <div style="font-size: 32px;">&#128194;</div>
+      <div class="upload-text">点击选择 TXT 文件</div>
+      <div class="upload-hint">支持多次选择，自动追加到列表</div>
+    </div>
+    <div id="convertFileList" class="file-list"></div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">&#9881;&#65039; 转换设置</div>
+    <label>章节识别模式</label>
+    <select id="chapterMode" onchange="updatePreview()">
+      <option value="auto">&#129302; 自动识别（推荐）</option>
+      <option value="bracket">[数字] 方括号格式（如[62]标题）</option>
+      <option value="square">■数字 方框/特殊符号</option>
+      <option value="prefix">第x章 已有前缀修正</option>
+      <option value="number">纯数字行（如62.标题）</option>
+      <option value="custom">自定义正则</option>
+    </select>
+    <div id="customRegexBox" style="margin-top:10px; display:none;">
+      <label>自定义正则表达式</label>
+      <input type="text" id="customRegex" placeholder="例如：^第(\d+)章" oninput="updatePreview()">
+    </div>
+    <div style="margin-top:10px;">
+      <label>输出文件名前缀（可选）</label>
+      <input type="text" id="outputPrefix" placeholder="例如：处理后_">
+    </div>
+  </div>
+
+  <div class="card" id="previewCard" style="display:none;">
+    <div class="card-title">&#128065;&#65039; 识别预览（前50行，可滚动）</div>
+    <div id="previewContent" class="preview-box"></div>
+    <button class="small-btn" onclick="doConvert()" style="background:#3b82f6;color:#fff;width:100%;margin-top:10px;">&#128640; 开始转换</button>
+  </div>
+
+  <button class="btn btn-primary" id="convertBtn" onclick="doConvert()">&#128640; 开始转换</button>
+  <div id="convertResult" class="result"></div>
+  <div class="tab-copyright">
+    <span class="tab-warning">&#128683; 正版授权 | 禁止二次倒卖</span> | 
+    <span class="tab-author">制作人：蘑菇菇</span> | 
+    QQ：3920442148
+  </div>
+</div>
+
+<div id="tab-merge" class="tab-content">
+  <div class="auth-banner">
+    <span class="shield">&#128737;&#65039; 正版</span>
+    <span class="lock-icon">&#128275;</span><b style="color:#dc2626;">禁止二次倒卖</b>
+    <span style="margin:0 6px;color:#d6d3d1;">|</span>
+    <span class="author-name">&#127812; 蘑菇菇</span>
+  </div>
+  <div class="card">
+    <div class="card-title">&#128228; 选择要合并的文件 <button class="clear-btn" onclick="clearFiles('merge')">&#128465;&#65039; 清空</button></div>
+    <div class="upload-area" onclick="document.getElementById('mergeInput').click()">
+      <input type="file" id="mergeInput" accept=".txt" multiple onchange="handleMergeFiles(event)">
+      <div style="font-size: 32px;">&#128218;</div>
+      <div class="upload-text">点击选择多个 TXT 文件</div>
+      <div class="upload-hint">可多次选择，自动追加。用 ↑↓ 调整顺序</div>
+    </div>
+    <div id="mergeFileList" class="file-list"></div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">&#9881;&#65039; 合并设置</div>
+    <label>合并后文件名</label>
+    <input type="text" id="mergeName" placeholder="合并后.txt" value="合并后.txt">
+    <div style="margin-top:10px;">
+      <label>章节间隔符（可选，用\n表示换行）</label>
+      <input type="text" id="mergeSeparator" placeholder="\n\n==========\n\n">
+    </div>
+  </div>
+
+  <button class="btn btn-success" onclick="doMerge()">&#128279; 合并文件</button>
+  <div id="mergeResult" class="result"></div>
+  <div class="tab-copyright">
+    <span class="tab-warning">&#128683; 正版授权 | 禁止二次倒卖</span> | 
+    <span class="tab-author">制作人：蘑菇菇</span> | 
+    QQ：3920442148
+  </div>
+</div>
+
+<div id="tab-split" class="tab-content">
+  <div class="auth-banner">
+    <span class="shield">&#128737;&#65039; 正版</span>
+    <span class="lock-icon">&#128275;</span><b style="color:#dc2626;">禁止二次倒卖</b>
+    <span style="margin:0 6px;color:#d6d3d1;">|</span>
+    <span class="author-name">&#127812; 蘑菇菇</span>
+  </div>
+  <div class="card">
+    <div class="card-title">&#128228; 选择要拆分的文件</div>
+    <div class="upload-area" onclick="document.getElementById('splitInput').click()">
+      <input type="file" id="splitInput" accept=".txt" onchange="handleSplitFile(event)">
+      <div style="font-size: 32px;">&#128214;</div>
+      <div class="upload-text">点击选择单个 TXT 文件</div>
+      <div class="upload-hint">大文件建议先用格式转换处理</div>
+    </div>
+    <div id="splitFileInfo" class="file-list"></div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">&#9881;&#65039; 拆分设置</div>
+    <label>拆分方式</label>
+    <select id="splitMode" onchange="updateSplitUI()">
+      <option value="chapter">按章节数拆分（每N章一个文件）</option>
+      <option value="range">&#128208; 自定义范围拆分（推荐）</option>
+      <option value="size">按文件大小拆分（每N KB一个文件）</option>
+      <option value="part">平均分成N份</option>
+    </select>
+    
+    <div id="splitValueBox" style="margin-top:10px;">
+      <label id="splitLabel">每几个章节拆成一个文件</label>
+      <input type="number" id="splitValue" value="50" min="1">
+    </div>
+    
+    <div id="splitRangeBox" style="margin-top:10px; display:none;">
+      <label>自定义范围（每行一个范围）</label>
+      <textarea id="splitRange" placeholder="1-20&#10;21-40&#10;41-60&#10;61-80"></textarea>
+      <div class="range-hint">格式：起始章-结束章，如 20-30。也可以只写一个数字表示单章。</div>
+    </div>
+    
+    <div style="margin-top:10px;">
+      <label>输出文件名前缀</label>
+      <input type="text" id="splitPrefix" placeholder="例如：第" value="第">
+    </div>
+  </div>
+
+  <button class="btn btn-warning" onclick="doSplit()">&#9986;&#65039; 开始拆分</button>
+  <div id="splitResult" class="result"></div>
+  <div class="tab-copyright">
+    <span class="tab-warning">&#128683; 正版授权 | 禁止二次倒卖</span> | 
+    <span class="tab-author">制作人：蘑菇菇</span> | 
+    QQ：3920442148
+  </div>
+</div>
+
+<!-- EPUB导出Tab -->
+<div id="tab-epub" class="tab-content">
+  <div class="auth-banner">
+    <span class="shield">&#128737;&#65039; 正版</span>
+    <span class="lock-icon">&#128275;</span><b style="color:#dc2626;">禁止二次倒卖</b>
+    <span style="margin:0 6px;color:#d6d3d1;">|</span>
+    <span class="author-name">&#127812; 蘑菇菇</span>
+  </div>
+  <div class="card">
+    <div class="card-title">&#128228; 上传TXT文件 <button class="clear-btn" onclick="clearFiles('epub')">&#128465;&#65039; 清空</button></div>
+    <div class="upload-area" onclick="document.getElementById('epubInput').click()">
+      <input type="file" id="epubInput" accept=".txt" onchange="handleEpubFile(event)">
+      <div style="font-size: 32px;">&#128214;</div>
+      <div class="upload-text">点击选择 TXT 小说文件</div>
+      <div class="upload-hint">支持自动识别章节，生成标准EPUB电子书</div>
+    </div>
+    <div id="epubFileInfo" class="file-list"></div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">&#128214; 书籍信息 <span class="format-badge">EPUB 3.0</span></div>
+    <div class="epub-meta">
+      <div class="epub-meta-row">
+        <label>书名</label>
+        <input type="text" id="epubTitle" placeholder="输入书名，留空使用文件名">
+      </div>
+      <div class="epub-meta-row">
+        <label>作者</label>
+        <input type="text" id="epubAuthor" placeholder="输入作者名">
+      </div>
+      <div class="epub-meta-row">
+        <label>封面图片</label>
+        <input type="file" id="epubCoverInput" accept="image/*" onchange="handleEpubCover(event)" style="padding:6px;">
+      </div>
+      <div id="epubCoverPreview" class="epub-cover-preview" style="display:none;"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">&#9881;&#65039; 章节识别设置</div>
+    <label>章节识别模式</label>
+    <select id="epubChapterMode" onchange="updateEpubPreview()">
+      <option value="auto">&#129302; 自动识别（推荐）</option>
+      <option value="bracket">[数字] 方括号格式（如[62]标题）</option>
+      <option value="square">■数字 方框/特殊符号</option>
+      <option value="prefix">第x章 / 第x回 / 第x集</option>
+      <option value="number">纯数字行（如62.标题）</option>
+      <option value="volume">第x卷 第x章</option>
+    </select>
+    <div style="margin-top:10px;">
+      <label>卷/篇识别（可选，用于分卷生成目录）</label>
+      <select id="epubVolumeMode">
+        <option value="none">不识别分卷</option>
+        <option value="auto">自动识别（第x卷/第x篇/第x部）</option>
+        <option value="prefix">卷名在章节上方单独成行</option>
+      </select>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">&#127912; 排版样式</div>
+    <div class="checkbox-group">
+      <label class="checkbox-item"><input type="checkbox" id="epubIndent" checked> 首行缩进两字符</label>
+      <label class="checkbox-item"><input type="checkbox" id="epubParagraphSpacing" checked> 段落间距</label>
+      <label class="checkbox-item"><input type="checkbox" id="epubChapterPage" checked> 每章新页开始</label>
+    </div>
+    <div style="margin-top:10px;">
+      <label>正文字号</label>
+      <select id="epubFontSize">
+        <option value="16px">16px（默认）</option>
+        <option value="14px">14px（小）</option>
+        <option value="18px">18px（大）</option>
+        <option value="20px">20px（特大）</option>
+      </select>
+    </div>
+  </div>
+
+  <div class="card" id="epubPreviewCard" style="display:none;">
+    <div class="card-title">&#128065;&#65039; 章节识别预览</div>
+    <div id="epubPreviewContent" class="preview-box"></div>
+  </div>
+
+  <button class="btn btn-purple" onclick="generateEpub()">&#128214; 生成EPUB电子书</button>
+  <div id="epubResult" class="result"></div>
+  <div class="tab-copyright">
+    <span class="tab-warning">&#128683; 正版授权 | 禁止二次倒卖</span> | 
+    <span class="tab-author">制作人：蘑菇菇</span> | 
+    QQ：3920442148
+  </div>
+</div>
+
+<!-- 去水印功能Tab -->
+<div id="tab-watermark" class="tab-content">
+  <div class="auth-banner">
+    <span class="shield">&#128737;&#65039; 正版</span>
+    <span class="lock-icon">&#128275;</span><b style="color:#dc2626;">禁止二次倒卖</b>
+    <span style="margin:0 6px;color:#d6d3d1;">|</span>
+    <span class="author-name">&#127812; 蘑菇菇</span>
+  </div>
+  <div class="card">
+    <div class="card-title">&#128228; 上传需要去水印的文件 <button class="clear-btn" onclick="clearFiles('watermark')">&#128465;&#65039; 清空</button></div>
+    <div class="upload-area" onclick="document.getElementById('watermarkInput').click()">
+      <input type="file" id="watermarkInput" accept=".txt" multiple onchange="handleWatermarkFiles(event)">
+      <div style="font-size: 32px;">&#128196;</div>
+      <div class="upload-text">点击选择 TXT 文件</div>
+      <div class="upload-hint">支持多文件批量处理，自动删除首尾水印行</div>
+    </div>
+    <div id="watermarkFileList" class="file-list"></div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">&#9881;&#65039; 水印删除设置</div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+      <div>
+        <label>删除开头行数</label>
+        <input type="number" id="watermarkHeadLines" value="3" min="0" max="50" placeholder="0-50" onchange="refreshWatermarkPreview()">
+        <div class="range-hint">删除文件最前面的N行</div>
+      </div>
+      <div>
+        <label>删除末尾行数</label>
+        <input type="number" id="watermarkTailLines" value="3" min="0" max="50" placeholder="0-50" onchange="refreshWatermarkPreview()">
+        <div class="range-hint">删除文件最后面的N行</div>
+      </div>
+    </div>
+    <button class="small-btn" onclick="refreshWatermarkPreview()" style="background:#3b82f6;color:#fff;width:100%;margin-top:12px;padding:10px;font-size:14px;">&#128260; 刷新预览</button>
+    <div style="margin-top:12px;padding:10px;background:#fef3c7;border-radius:6px;font-size:13px;color:#92400e;">
+      &#128161; 安全保护：处理后会检查文件大小，若剩余内容低于原文件 90% 将自动恢复备份并警告
+    </div>
+  </div>
+
+  <div class="card" id="watermarkPreviewCard" style="display:none;">
+    <div class="card-title">&#128065;&#65039; 删除预览</div>
+    <div style="font-size:13px;color:#64748b;margin-bottom:8px;">绿色 = 保留 | 红色删除线 = 将删除</div>
+    <div id="watermarkPreviewContent" class="preview-box"></div>
+  </div>
+
+  <button class="btn btn-secondary" onclick="doRemoveWatermark()">&#128683; 删除水印</button>
+  <div id="watermarkResult" class="result"></div>
+  <div class="tab-copyright">
+    <span class="tab-warning">&#128683; 正版授权 | 禁止二次倒卖</span> | 
+    <span class="tab-author">制作人：蘑菇菇</span> | 
+    QQ：3920442148
+  </div>
+</div>
+
+<!-- 清乱码功能Tab -->
+<div id="tab-garbage" class="tab-content">
+  <div class="auth-banner">
+    <span class="shield">&#128737;&#65039; 正版</span>
+    <span class="lock-icon">&#128275;</span><b style="color:#dc2626;">禁止二次倒卖</b>
+    <span style="margin:0 6px;color:#d6d3d1;">|</span>
+    <span class="author-name">&#127812; 蘑菇菇</span>
+  </div>
+  <div class="card">
+    <div class="card-title">&#128228; 上传需要清乱码的文件 <button class="clear-btn" onclick="clearFiles('garbage')">&#128465;&#65039; 清空</button></div>
+    <div class="upload-area" onclick="document.getElementById('garbageInput').click()">
+      <input type="file" id="garbageInput" accept=".txt" multiple onchange="handleGarbageFiles(event)">
+      <div style="font-size: 32px;">&#128203;</div>
+      <div class="upload-text">点击选择 TXT 文件</div>
+      <div class="upload-hint">自动扫描乱码问号、替换字符、控制符等</div>
+    </div>
+    <div id="garbageFileList" class="file-list"></div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">&#129529; 乱码清理设置</div>
+    <label>选择要清理的乱码类型</label>
+    <div class="checkbox-group" style="display:flex;flex-direction:column;gap:8px;margin-top:10px;">
+      <label class="checkbox-item" style="background:#fef2f2;padding:8px 10px;border-radius:6px;"><input type="checkbox" id="garbageFFFD" checked onchange="refreshGarbagePreview()"> &#128308; <b>&#65533; 替换字符</b> (U+FFFD) — 形如问号但编码不同</label>
+      <label class="checkbox-item" style="background:#fef9c3;padding:8px 10px;border-radius:6px;"><input type="checkbox" id="garbageReplacement" checked onchange="refreshGarbagePreview()"> &#128993; <b>替代符</b> (U+001A/U+FFFE/U+FFFF) — 非法Unicode字符</label>
+      <label class="checkbox-item" style="background:#eff6ff;padding:8px 10px;border-radius:6px;"><input type="checkbox" id="garbageControl" checked onchange="refreshGarbagePreview()"> &#128309; <b>控制字符</b> — 不可见的C0/C1控制符</label>
+      <label class="checkbox-item" style="background:#f0fdf4;padding:8px 10px;border-radius:6px;"><input type="checkbox" id="garbageBidi" checked onchange="refreshGarbagePreview()"> &#128994; <b>零宽字符</b> — 零宽空格、连接符等隐形字符</label>
+      <label class="checkbox-item" style="background:#faf5ff;padding:8px 10px;border-radius:6px;"><input type="checkbox" id="garbageHalfwidthQ" checked onchange="refreshGarbagePreview()"> &#129003; <b>? 半角问号乱码</b> (U+003F) — 夹在中文里的半角问号通常是乱码</label>
+    </div>
+    <button class="small-btn" onclick="refreshGarbagePreview()" style="background:#3b82f6;color:#fff;width:100%;margin-top:12px;padding:10px;font-size:14px;">&#128260; 刷新预览</button>
+    <div style="margin-top:12px;padding:10px;background:#fef3c7;border-radius:6px;font-size:13px;color:#92400e;">
+      &#128161; 安全保护：处理后文件大小变动超10%将自动恢复备份<br>
+      &#9989; 全角问号 <b style="color:#059669;">&#65311;</b> (U+FF1F) <b style="color:#059669;">中文正常标点，安全保留</b> &nbsp;|&nbsp; &#10060; 半角问号 <b style="color:#dc2626;">?</b> (U+003F) <b style="color:#dc2626;">夹在中文中会被删除</b>
+    </div>
+  </div>
+
+  <div class="card" id="garbagePreviewCard" style="display:none;">
+    <div class="card-title">&#128065;&#65039; 乱码扫描结果（红色高亮 = 将被删除）</div>
+    <div style="font-size:13px;color:#64748b;margin-bottom:8px;">以下为检测到的乱码字符位置和上下文，最多显示200个</div>
+    <div id="garbagePreviewContent" class="preview-box" style="max-height:600px;"></div>
+  </div>
+
+  <button class="btn btn-secondary" style="background:#dc2626;" onclick="doCleanGarbage()">&#129529; 清理乱码字符</button>
+  <div id="garbageResult" class="result"></div>
+  <div class="tab-copyright">
+    <span class="tab-warning">&#128683; 正版授权 | 禁止二次倒卖</span> | 
+    <span class="tab-author">制作人：蘑菇菇</span> | 
+    QQ：3920442148
+  </div>
+</div>
+
+<div class="footer-copyright">
+  <div class="mushroom-emoji">&#127812;</div>
+  <div class="auth-tag">&#9989; 蘑菇菇正版授权工具</div>
+  <div class="warning">&#128275; 正版可授权获取，严禁未经授权的二次倒卖</div>
+  <div class="author">&#128187; 制作人：蘑菇菇</div>
+  <div class="contact">遇到问题或有建议欢迎联系：<span>QQ：3920442148</span></div>
+</div>
+
+<script>
+let convertFiles = [];
+let mergeFiles = [];
+let splitFile = null;
+let epubFile = null;
+let epubCoverImage = null;
+let currentFileText = '';
+let epubFileText = '';
+let watermarkFiles = [];
+let watermarkBackup = {}; // 备份存储: filename -> {originalText, originalSize}
+let garbageFiles = [];
+let garbageBackup = {}; // 备份存储: filename -> {originalText, originalSize}
+
+function switchTab(name, btn) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+  if (btn) btn.classList.add('active');
+  document.getElementById('tab-' + name).classList.add('active');
+}
+
+function formatSize(bytes) {
+  if (bytes < 1024) return bytes + ' B';
+  if (bytes < 1024*1024) return (bytes/1024).toFixed(1) + ' KB';
+  return (bytes/1024/1024).toFixed(1) + ' MB';
+}
+
+function handleConvertFiles(e) {
+  const newFiles = Array.from(e.target.files);
+  convertFiles = convertFiles.concat(newFiles);
+  renderFileList('convertFileList', convertFiles, 'convert');
+  e.target.value = '';
+  if (convertFiles.length > 0) {
+    convertFiles[0].text().then(text => {
+      currentFileText = text;
+      updatePreview();
+    });
+  }
+}
+
+function handleMergeFiles(e) {
+  const newFiles = Array.from(e.target.files);
+  mergeFiles = mergeFiles.concat(newFiles);
+  renderMergeFileList();
+  e.target.value = '';
+}
+
+function handleSplitFile(e) {
+  splitFile = e.target.files[0];
+  const box = document.getElementById('splitFileInfo');
+  if (splitFile) {
+    box.innerHTML = `<div class="file-item"><span class="name">${splitFile.name}</span><span class="size">${formatSize(splitFile.size)}</span></div>`;
+  } else {
+    box.innerHTML = '';
+  }
+  e.target.value = '';
+}
+
+// 清乱码相关函数
+function handleGarbageFiles(e) {
+  const newFiles = Array.from(e.target.files);
+  garbageFiles = garbageFiles.concat(newFiles);
+  renderFileList('garbageFileList', garbageFiles, 'garbage');
+  e.target.value = '';
+  if (garbageFiles.length > 0) {
+    garbageFiles[0].text().then(text => {
+      updateGarbagePreview(text);
+    });
+  }
+}
+
+function refreshGarbagePreview() {
+  if (garbageFiles.length === 0) {
+    document.getElementById('garbagePreviewCard').style.display = 'none';
+    return;
+  }
+  garbageFiles[0].text().then(text => {
+    updateGarbagePreview(text);
+  });
+}
+
+function getGarbageRegex() {
+  const patterns = [];
+  if (document.getElementById('garbageFFFD').checked) {
+    // U+FFFD 替换字符
+    patterns.push('\uFFFD');
+  }
+  if (document.getElementById('garbageReplacement').checked) {
+    // U+001A SUB, U+FFFE, U+FFFF
+    patterns.push('\u001A\uFFFE\uFFFF');
+  }
+  if (document.getElementById('garbageControl').checked) {
+    // C0控制字符(0x00-0x1F，保留\t\n\r)，C1控制字符(0x80-0x9F)
+    patterns.push('[\x00-\x08\x0B\x0C\x0E-\x1F\x80-\x9F]');
+  }
+  if (document.getElementById('garbageBidi').checked) {
+    // 零宽字符: U+200B零宽空格, U+200C零宽非连接符, U+200D零宽连接符, U+FEFF零宽不换行空格, U+2060词连接符, U+00AD软连字符
+    patterns.push('[\u200B\u200C\u200D\uFEFF\u2060\u00AD]');
+  }
+  if (document.getElementById('garbageHalfwidthQ').checked) {
+    // U+003F 半角问号 - 在中文文本中通常是乱码
+    // 必须放在字符类中避免被当作正则量词
+    patterns.push('[\u003F]');
+  }
+  return patterns;
+}
+
+function scanGarbageChars(text) {
+  const patterns = getGarbageRegex();
+  if (patterns.length === 0) return [];
+  
+  const regex = new RegExp('(' + patterns.join('|') + ')', 'g');
+  const results = [];
+  const lines = text.split(/\r?\n/);
+  
+  lines.forEach((line, lineIdx) => {
+    let match;
+    const lineRegex = new RegExp('(' + patterns.join('|') + ')', 'g');
+    while ((match = lineRegex.exec(line)) !== null) {
+      const char = match[0];
+      const pos = match.index;
+      const code = 'U+' + char.codePointAt(0).toString(16).toUpperCase().padStart(4, '0');
+      const prefix = line.substring(Math.max(0, pos - 15), pos);
+      const suffix = line.substring(pos + 1, Math.min(line.length, pos + 16));
+      results.push({ line: lineIdx + 1, column: pos + 1, char, code, prefix, suffix, category: getGarbageCategory(char) });
+    }
+  });
+  
+  return results;
+}
+
+function getGarbageCategory(char) {
+  const cp = char.codePointAt(0);
+  if (cp === 0xFFFD) return 'fffd';
+  if (cp === 0x001A || cp === 0xFFFE || cp === 0xFFFF) return 'replacement';
+  if ((cp >= 0x0000 && cp <= 0x001F && cp !== 0x09 && cp !== 0x0A && cp !== 0x0D) || (cp >= 0x0080 && cp <= 0x009F)) return 'control';
+  if ([0x200B, 0x200C, 0x200D, 0xFEFF, 0x2060, 0x00AD].includes(cp)) return 'bidi';
+  if (cp === 0x003F) return 'halfwidthQ';
+  return 'unknown';
+}
+
+function getGarbageColor(category) {
+  switch(category) {
+    case 'fffd': return '#ef4444';
+    case 'replacement': return '#ca8a04';
+    case 'control': return '#3b82f6';
+    case 'bidi': return '#16a34a';
+    case 'halfwidthQ': return '#9333ea';
+    default: return '#64748b';
+  }
+}
+
+function updateGarbagePreview(text) {
+  // First verify that normal ? is NOT matched
+  const normalQuestionMarkRegex = /\?/g;
+  const normalQuestionMatches = [...text.matchAll(normalQuestionMarkRegex)];
+  
+  const results = scanGarbageChars(text);
+  
+  if (results.length === 0) {
+    let html = '<div style="color:#16a34a;font-weight:600;">&#9989; 未检测到任何乱码字符，文件很干净！</div>';
+    if (normalQuestionMatches.length > 0) {
+      html += `<div style="color:#059669;margin-top:8px;font-size:12px;">&#9989; 文件中包含 ${normalQuestionMatches.length} 个正常半角问号 <b>?</b> (U+003F)，全部安全保留</div>`;
+    }
+    document.getElementById('garbagePreviewContent').innerHTML = html;
+    document.getElementById('garbagePreviewCard').style.display = 'block';
+    return;
+  }
+  
+  let html = '';
+  const MAX_SHOW = 200;
+  const totalCount = results.length;
+  
+  // Show active cleanup categories
+  html += `<div style="margin-bottom:10px;padding:8px;background:#f0fdf4;border-radius:6px;">`;
+  html += `<span style="color:#059669;font-weight:600;">&#9989; 全角问号 ？ (U+FF1F) 中文正常标点，安全保留</span>`;
+  html += `</div>`;
+  
+  html += `<div style="margin-bottom:10px;color:#dc2626;font-weight:600;">&#9888;&#65039; 共检测到 ${totalCount} 个将被清理的乱码字符（显示前${Math.min(totalCount, MAX_SHOW)}个）</div>`;
+  
+  for (let i = 0; i < Math.min(results.length, MAX_SHOW); i++) {
+    const r = results[i];
+    const color = getGarbageColor(r.category);
+    const catName = r.category === 'fffd' ? '替换字符' : r.category === 'replacement' ? '替代符' : r.category === 'control' ? '控制符' : r.category === 'bidi' ? '零宽字符' : r.category === 'halfwidthQ' ? '半角问号乱码' : '未知';
+    html += `<div style="margin-bottom:4px;">
+      <span style="display:inline-block;min-width:80px;color:#64748b;font-size:12px;">第${r.line}行:${r.column}列</span>
+      <span style="display:inline-block;min-width:85px;color:${color};font-weight:600;font-size:11px;">${catName}</span>
+      <span style="color:#94a3b8;font-size:12px;">${r.code}</span>
+      <span style="color:#64748b;margin:0 6px;">&raquo;</span>
+      <span style="color:#94a3b8;font-size:12px;">${escapeHtml(r.prefix)}</span>
+      <span style="color:${color};font-weight:700;background:${color}20;padding:1px 6px;border-radius:3px;font-size:14px;">${escapeHtml(r.char)}</span>
+      <span style="color:#94a3b8;font-size:12px;">${escapeHtml(r.suffix)}</span>
+    </div>`;
+  }
+  
+  if (totalCount > MAX_SHOW) {
+    html += `<div style="color:#64748b;margin-top:6px;font-weight:600;">... 还有 ${totalCount - MAX_SHOW} 处未显示，建议直接用「清理乱码字符」处理后再检查</div>`;
+  }
+  
+  document.getElementById('garbagePreviewContent').innerHTML = html;
+  document.getElementById('garbagePreviewCard').style.display = 'block';
+}
+
+// EPUB相关函数
+function handleWatermarkFiles(e) {
+  const newFiles = Array.from(e.target.files);
+  watermarkFiles = watermarkFiles.concat(newFiles);
+  renderFileList('watermarkFileList', watermarkFiles, 'watermark');
+  e.target.value = '';
+  if (watermarkFiles.length > 0) {
+    watermarkFiles[0].text().then(text => {
+      updateWatermarkPreview(text);
+    });
+  }
+}
+
+function refreshWatermarkPreview() {
+  if (watermarkFiles.length === 0) {
+    document.getElementById('watermarkPreviewCard').style.display = 'none';
+    return;
+  }
+  // 重新读取第一个文件的当前内容来刷新预览
+  watermarkFiles[0].text().then(text => {
+    updateWatermarkPreview(text);
+  });
+}
+
+function updateWatermarkPreview(text) {
+  const headLines = parseInt(document.getElementById('watermarkHeadLines').value) || 0;
+  const tailLines = parseInt(document.getElementById('watermarkTailLines').value) || 0;
+  const lines = text.split(/\r?\n/);
+  
+  let html = '';
+  const PREVIEW_TOTAL = 60;
+  const showHead = Math.min(headLines + 8, PREVIEW_TOTAL / 2);
+  const showTail = Math.min(tailLines + 8, PREVIEW_TOTAL / 2);
+  
+  // 显示开头部分
+  for (let i = 0; i < Math.min(lines.length, showHead); i++) {
+    if (i < headLines) {
+      html += `<div style="color:#ef4444;text-decoration:line-through;opacity:0.6;">&#10007; ${escapeHtml(lines[i])}</div>`;
+    } else {
+      html += `<div class="match">&#10003; ${escapeHtml(lines[i])}</div>`;
+    }
+  }
+  
+  if (lines.length > showHead + showTail) {
+    html += `<div style="color:#64748b;text-align:center;padding:4px;">... 中间省略 ${lines.length - showHead - showTail} 行 ...</div>`;
+  }
+  
+  // 显示末尾部分
+  const tailStart = Math.max(showHead, lines.length - showTail);
+  for (let i = tailStart; i < lines.length; i++) {
+    if (i >= lines.length - tailLines) {
+      html += `<div style="color:#ef4444;text-decoration:line-through;opacity:0.6;">&#10007; ${escapeHtml(lines[i])}</div>`;
+    } else {
+      html += `<div class="match">&#10003; ${escapeHtml(lines[i])}</div>`;
+    }
+  }
+  
+  const remaining = Math.max(0, lines.length - headLines - tailLines);
+  const percent = lines.length > 0 ? ((remaining / lines.length) * 100).toFixed(1) : 0;
+  html += `<div style="margin-top:8px;color:#4ade80;font-weight:600;">共 ${lines.length} 行 | 删除 ${headLines}+${tailLines} 行 | 保留 ${remaining} 行 (${percent}%)</div>`;
+  
+  document.getElementById('watermarkPreviewContent').innerHTML = html;
+  document.getElementById('watermarkPreviewCard').style.display = 'block';
+}
+
+function handleEpubFile(e) {
+  epubFile = e.target.files[0];
+  const box = document.getElementById('epubFileInfo');
+  if (epubFile) {
+    box.innerHTML = `<div class="file-item"><span class="name">${epubFile.name}</span><span class="size">${formatSize(epubFile.size)}</span></div>`;
+    // 自动填充书名
+    const defaultTitle = epubFile.name.replace(/\.txt$/i, '');
+    if (!document.getElementById('epubTitle').value) {
+      document.getElementById('epubTitle').value = defaultTitle;
+    }
+    epubFile.text().then(text => {
+      epubFileText = text;
+      updateEpubPreview();
+    });
+  } else {
+    box.innerHTML = '';
+  }
+  e.target.value = '';
+}
+
+function handleEpubCover(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = function(ev) {
+    epubCoverImage = ev.target.result;
+    const preview = document.getElementById('epubCoverPreview');
+    preview.innerHTML = `<img src="${epubCoverImage}" alt="封面预览">`;
+    preview.style.display = 'block';
+  };
+  reader.readAsDataURL(file);
+  e.target.value = '';
+}
+
+function renderFileList(id, files, type) {
+  const box = document.getElementById(id);
+  if (files.length === 0) { box.innerHTML = ''; return; }
+  box.innerHTML = files.map((f, i) => 
+    `<div class="file-item">
+      <span class="name">${i+1}. ${f.name}</span>
+      <span class="size">${formatSize(f.size)} <span class="remove" onclick="removeFile('${type}', ${i})">&#10005;</span></span>
+    </div>`
+  ).join('');
+}
+
+function renderMergeFileList() {
+  const box = document.getElementById('mergeFileList');
+  if (mergeFiles.length === 0) { box.innerHTML = ''; return; }
+  box.innerHTML = mergeFiles.map((f, i) => 
+    `<div class="file-item">
+      <span class="name">${i+1}. ${f.name}</span>
+      <span class="size">${formatSize(f.size)}</span>
+      <span class="move" onclick="moveFile(${i}, -1)" style="${i===0?'visibility:hidden':''}">&#8593;</span>
+      <span class="move" onclick="moveFile(${i}, 1)" style="${i===mergeFiles.length-1?'visibility:hidden':''}">&#8595;</span>
+      <span class="remove" onclick="removeFile('merge', ${i})">&#10005;</span>
+    </div>`
+  ).join('');
+}
+
+function moveFile(idx, dir) {
+  if (dir === -1 && idx > 0) {
+    [mergeFiles[idx], mergeFiles[idx-1]] = [mergeFiles[idx-1], mergeFiles[idx]];
+  } else if (dir === 1 && idx < mergeFiles.length - 1) {
+    [mergeFiles[idx], mergeFiles[idx+1]] = [mergeFiles[idx+1], mergeFiles[idx]];
+  }
+  renderMergeFileList();
+}
+
+function removeFile(type, idx) {
+  if (type === 'convert') { 
+    convertFiles.splice(idx, 1); 
+    renderFileList('convertFileList', convertFiles, 'convert'); 
+    if (convertFiles.length === 0) document.getElementById('previewCard').style.display = 'none';
+  }
+  else if (type === 'merge') { mergeFiles.splice(idx, 1); renderMergeFileList(); }
+  else if (type === 'epub') { 
+    epubFile = null; epubFileText = ''; epubCoverImage = null;
+    document.getElementById('epubFileInfo').innerHTML = '';
+    document.getElementById('epubCoverPreview').style.display = 'none';
+    document.getElementById('epubPreviewCard').style.display = 'none';
+    document.getElementById('epubTitle').value = '';
+  }
+  else if (type === 'watermark') {
+    const f = watermarkFiles[idx];
+    if (f) delete watermarkBackup[f.name];
+    watermarkFiles.splice(idx, 1);
+    renderFileList('watermarkFileList', watermarkFiles, 'watermark');
+    if (watermarkFiles.length === 0) {
+      document.getElementById('watermarkPreviewCard').style.display = 'none';
+      watermarkBackup = {};
+    }
+  }
+  else if (type === 'garbage') {
+    const f = garbageFiles[idx];
+    if (f) delete garbageBackup[f.name];
+    garbageFiles.splice(idx, 1);
+    renderFileList('garbageFileList', garbageFiles, 'garbage');
+    if (garbageFiles.length === 0) {
+      document.getElementById('garbagePreviewCard').style.display = 'none';
+      garbageBackup = {};
+    }
+  }
+}
+
+function clearFiles(type) {
+  if (type === 'convert') { convertFiles = []; renderFileList('convertFileList', [], 'convert'); currentFileText = ''; document.getElementById('previewCard').style.display = 'none'; }
+  else if (type === 'merge') { mergeFiles = []; renderMergeFileList(); }
+  else if (type === 'epub') { removeFile('epub', 0); }
+  else if (type === 'watermark') { watermarkFiles = []; renderFileList('watermarkFileList', [], 'watermark'); document.getElementById('watermarkPreviewCard').style.display = 'none'; watermarkBackup = {}; }
+  else if (type === 'garbage') { garbageFiles = []; renderFileList('garbageFileList', [], 'garbage'); document.getElementById('garbagePreviewCard').style.display = 'none'; garbageBackup = {}; }
+}
+
+function sanitizeFilename(name) {
+  return name
+    .replace(/[\\\/:*?"<>|]/g, '_')
+    .replace(/[\u201C\u201D\u2018\u2019\u300A\u300B\u3008\u3009]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function getPatterns() {
+  return [
+    { name: 'bracket', regex: /^[[\uFF3B\u3014](\d+)[\]\uFF3D\u3015]\s*(.*)/, desc: '[数字] 方括号' },
+    { name: 'square', regex: /^[\u25a0\u25a1\u963f\u25aa\u25ab\u3000]?\s*(\d+)[\.\u3001\s]+(.*)/, desc: '■数字' },
+    { name: 'prefix', regex: /^第\s*(\d+)\s*[章卷节集回]\s*(.*)/, desc: '第x章' },
+    { name: 'number', regex: /^(\d+)[\.\u3001\s]+(.*)/, desc: '纯数字' },
+    { name: 'volume', regex: /^第\s*(\d+)\s*卷\s*第\s*(\d+)\s*章\s*(.*)/, desc: '第x卷第x章' },
+  ];
+}
+
+function detectChapterPattern(lines) {
+  const patterns = getPatterns().map(p => ({ ...p, test: 0 }));
+  for (const line of lines) {
+    const t = line.trim();
+    if (t.length > 50) continue;
+    for (const p of patterns) {
+      if (p.regex.test(t)) p.test++;
+    }
+  }
+  patterns.sort((a,b) => b.test - a.test);
+  return patterns[0].test > 0 ? patterns[0] : null;
+}
+
+function convertLine(line, mode, customRegex) {
+  const t = line.trim();
+  let regex;
+  switch(mode) {
+    case 'bracket': regex = /^[[\uFF3B\u3014](\d+)[\]\uFF3D\u3015]\s*(.*)/; break;
+    case 'square': regex = /^[\u25a0\u25a1\u963f\u25aa\u25ab\u3000]?\s*(\d+)[\.\u3001\s]+(.*)/; break;
+    case 'prefix': regex = /^第\s*(\d+)\s*[章卷节集回]\s*(.*)/; break;
+    case 'number': regex = /^(\d+)[\.\u3001\s]+(.*)/; break;
+    case 'volume': regex = /^第\s*(\d+)\s*卷\s*第\s*(\d+)\s*章\s*(.*)/; break;
+    case 'custom': try { regex = new RegExp(customRegex); } catch(e) { return line; } break;
+    default: return line;
+  }
+  const m = t.match(regex);
+  if (m) {
+    const num = m[1];
+    const title = m[2] ? m[2].trim() : '';
+    return `第${num}章${title ? ' ' + title : ''}`;
+  }
+  return line;
+}
+
+function processContent(text, mode, customRegex) {
+  const lines = text.split(/\r?\n/);
+  let converted = 0;
+  let usedMode = mode;
+  if (mode === 'auto') {
+    const detected = detectChapterPattern(lines);
+    if (detected) { usedMode = detected.name; }
+    else { return { text: text, count: 0, mode: 'none' }; }
+  }
+  const out = lines.map(line => {
+    const convertedLine = convertLine(line, usedMode, customRegex);
+    if (convertedLine !== line) converted++;
+    return convertedLine;
+  });
+  return { text: out.join('\n'), count: converted, mode: usedMode };
+}
+
+function updatePreview() {
+  if (!currentFileText || convertFiles.length === 0) return;
+  const mode = document.getElementById('chapterMode').value;
+  const customRegex = document.getElementById('customRegex').value;
+  const lines = currentFileText.split(/\r?\n/);
+  let previewMode = mode;
+  if (mode === 'auto') {
+    const detected = detectChapterPattern(lines);
+    previewMode = detected ? detected.name : 'none';
+  }
+  let html = '';
+  let matchCount = 0;
+  const PREVIEW_LINES = 50;
+  for (let i = 0; i < Math.min(lines.length, PREVIEW_LINES); i++) {
+    const line = lines[i];
+    const converted = convertLine(line, previewMode, customRegex);
+    if (converted !== line) {
+      html += `<div class="match">&#10003; ${escapeHtml(line)}</div>`;
+      html += `<div class="match" style="margin-left:16px;margin-bottom:4px;">&#8594; ${escapeHtml(converted)}</div>`;
+      matchCount++;
+    } else {
+      html += `<div class="nomatch">  ${escapeHtml(line)}</div>`;
+    }
+  }
+  if (lines.length > PREVIEW_LINES) {
+    html += `<div class="nomatch">  ... 还有 ${lines.length - PREVIEW_LINES} 行未显示</div>`;
+  }
+  html += `<div style="margin-top:8px;color:#4ade80;font-weight:600;">模式：${previewMode} | 前${PREVIEW_LINES}行中识别到 ${matchCount} 个章节</div>`;
+  document.getElementById('previewContent').innerHTML = html;
+  document.getElementById('previewCard').style.display = 'block';
+  document.getElementById('convertBtn').style.display = 'none';
+}
+
+function updateEpubPreview() {
+  if (!epubFileText) return;
+  const mode = document.getElementById('epubChapterMode').value;
+  const lines = epubFileText.split(/\r?\n/);
+  let previewMode = mode;
+  if (mode === 'auto') {
+    const detected = detectChapterPattern(lines);
+    previewMode = detected ? detected.name : 'none';
+  }
+  
+  let html = '';
+  let matchCount = 0;
+  let shownCount = 0;
+  const MAX_CHAPTERS_SHOW = 30;
+  
+  for (let i = 0; i < lines.length && shownCount < MAX_CHAPTERS_SHOW; i++) {
+    const line = lines[i];
+    const converted = convertLine(line, previewMode, '');
+    if (converted !== line) {
+      html += `<div class="match">&#10003; 第${shownCount+1}章: ${escapeHtml(converted)}</div>`;
+      matchCount++;
+      shownCount++;
+    }
+  }
+  
+  if (matchCount === 0) {
+    html = `<div class="nomatch">未识别到章节标题，请尝试更换识别模式</div>`;
+  } else {
+    html += `<div style="margin-top:8px;color:#4ade80;font-weight:600;">共识别到 ${matchCount}+ 个章节 | 模式：${previewMode}</div>`;
+    if (shownCount >= MAX_CHAPTERS_SHOW) {
+      html += `<div class="nomatch">仅显示前${MAX_CHAPTERS_SHOW}章...</div>`;
+    }
+  }
+  
+  document.getElementById('epubPreviewContent').innerHTML = html;
+  document.getElementById('epubPreviewCard').style.display = 'block';
+}
+
+function escapeHtml(text) {
+  const div = document.createElement('div');
+  div.textContent = text;
+  return div.innerHTML;
+}
+
+function downloadFile(blob, filename) {
+  let safeName = sanitizeFilename(filename);
+  
+  // 方法1: IE/Edge 专用 API
+  if (navigator.msSaveOrOpenBlob) {
+    navigator.msSaveOrOpenBlob(blob, safeName);
+    return;
+  }
+  
+  // 方法2: 使用 File 对象（某些浏览器会从 File.name 读取文件名）
+  const file = new File([blob], safeName, { type: blob.type || 'text/plain' });
+  const url = URL.createObjectURL(file);
+  
+  // 方法3: 检测不支持中文 download 的浏览器，使用 ASCII 回退文件名
+  const isMobile = /Mobile|Android|iPhone|iPad/i.test(navigator.userAgent);
+  const isChrome = /Chrome|CriOS/i.test(navigator.userAgent);
+  const isSafari = /Safari/i.test(navigator.userAgent) && !isChrome && !/Chrome|CriOS/.test(navigator.userAgent);
+  const isFirefox = /Firefox|FxiOS/i.test(navigator.userAgent);
+  const supportsUnicodeDownload = isChrome || isSafari || isFirefox || !isMobile;
+  
+  let downloadName = safeName;
+  let fallbackName = '';
+  
+  if (!supportsUnicodeDownload && /[^\x00-\x7F]/.test(safeName)) {
+    // 生成纯 ASCII 回退文件名：保留英文数字，中文替换为短横线
+    fallbackName = safeName.replace(/[^\x00-\x7F]+/g, '-').replace(/^-+|-+$/g, '').replace(/-+/g, '-');
+    if (!fallbackName) fallbackName = 'processed';
+    const ext = safeName.match(/\.[^.]+$/) ? safeName.match(/\.[^.]+$/)[0] : '.txt';
+    fallbackName = fallbackName + ext;
+    downloadName = fallbackName;
+  }
+  
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = downloadName;
+  a.style.display = 'none';
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => {
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  }, 200);
+}
+
+async function doConvert() {
+  if (convertFiles.length === 0) { alert('请先选择文件'); return; }
+  const mode = document.getElementById('chapterMode').value;
+  const customRegex = document.getElementById('customRegex').value;
+  const prefix = document.getElementById('outputPrefix').value || '';
+  const resultBox = document.getElementById('convertResult');
+  resultBox.innerHTML = '<div style="text-align:center;padding:20px;color:#3b82f6;">处理中...</div>';
+  let html = '';
+  
+  for (const file of convertFiles) {
+    try {
+      const text = await file.text();
+      const { text: newText, count, mode: usedMode } = processContent(text, mode, customRegex);
+      const blob = new Blob([newText], { type: 'text/plain;charset=utf-8' });
+      const outName = prefix + file.name;
+      const safeName = sanitizeFilename(outName);
+      
+      if (count === 0) {
+        const btnId = 'dl_' + Math.random().toString(36).substr(2, 9);
+        window[btnId] = blob;
+        html += `<div class="result-item error">
+          <div class="result-title">&#9888;&#65039; ${file.name} 未识别到章节</div>
+          <div class="result-info">识别模式：${usedMode} | 建议尝试其他模式</div>
+          <button class="download-link" onclick="downloadFile(window['${btnId}'],'${safeName}')">&#11015;&#65039; 下载 ${safeName}</button>
+        </div>`;
+      } else {
+        const btnId = 'dl_' + Math.random().toString(36).substr(2, 9);
+        window[btnId] = blob;
+        html += `<div class="result-item">
+          <div class="result-title">&#9989; ${file.name}</div>
+          <div class="result-info">识别模式：${usedMode} | 转换了 <span class="chapter-count">${count}</span> 个章节标题</div>
+          <button class="download-link" onclick="downloadFile(window['${btnId}'],'${safeName}')">&#11015;&#65039; 下载 ${safeName}</button>
+        </div>`;
+      }
+    } catch (err) {
+      html += `<div class="result-item error">
+        <div class="result-title">&#10060; ${file.name} 处理失败</div>
+        <div class="result-info">${err.message}</div>
+      </div>`;
+    }
+  }
+  
+  html += `<div class="tip">&#128161; 提示：如果下载文件名仍是乱码，建议用 Chrome 或 Via 浏览器打开本页面。</div>`;
+  resultBox.innerHTML = html;
+}
+
+async function doMerge() {
+  if (mergeFiles.length === 0) { alert('请先选择文件'); return; }
+  if (mergeFiles.length < 2) { alert('至少需要2个文件才能合并'); return; }
+  const name = document.getElementById('mergeName').value || '合并后.txt';
+  const sep = document.getElementById('mergeSeparator').value || '\n\n';
+  const resultBox = document.getElementById('mergeResult');
+  resultBox.innerHTML = '<div style="text-align:center;padding:20px;color:#10b981;">合并中...</div>';
+  let merged = '';
+  let totalChapters = 0;
+  for (let i = 0; i < mergeFiles.length; i++) {
+    const text = await mergeFiles[i].text();
+    const { text: converted, count } = processContent(text, 'auto', '');
+    totalChapters += count;
+    merged += converted;
+    if (i < mergeFiles.length - 1) merged += sep;
+  }
+  const blob = new Blob([merged], { type: 'text/plain;charset=utf-8' });
+  const safeName = sanitizeFilename(name);
+  const btnId = 'dlm_' + Math.random().toString(36).substr(2, 9);
+  window[btnId] = blob;
+  resultBox.innerHTML = `<div class="result-item">
+    <div class="result-title">&#9989; 合并完成：${name}</div>
+    <div class="result-info">共合并 ${mergeFiles.length} 个文件 | 识别到 ${totalChapters} 个章节</div>
+    <button class="download-link" onclick="downloadFile(window['${btnId}'],'${safeName}')">&#11015;&#65039; 下载 ${safeName}</button>
+  </div>`;
+}
+
+async function doSplit() {
+  if (!splitFile) { alert('请先选择文件'); return; }
+  const mode = document.getElementById('splitMode').value;
+  const value = parseInt(document.getElementById('splitValue').value) || 50;
+  const prefix = document.getElementById('splitPrefix').value || '第';
+  const resultBox = document.getElementById('splitResult');
+  resultBox.innerHTML = '<div style="text-align:center;padding:20px;color:#f59e0b;">拆分中...</div>';
+  const text = await splitFile.text();
+  const { text: converted } = processContent(text, 'auto', '');
+  const convertedLines = converted.split(/\r?\n/);
+  const chapterIndices = [];
+  const chapterNumbers = [];
+  convertedLines.forEach((line, idx) => {
+    const m = line.trim().match(/^第(\d+)章/);
+    if (m) { chapterIndices.push(idx); chapterNumbers.push(parseInt(m[1])); }
+  });
+  if (chapterIndices.length === 0) {
+    resultBox.innerHTML = '<div class="result-item error"><div class="result-title">&#10060; 未识别到章节</div><div class="result-info">请先用格式转换处理</div></div>';
+    return;
+  }
+  let parts = [];
+  let partNames = [];
+  if (mode === 'chapter') {
+    for (let i = 0; i < chapterIndices.length; i += value) {
+      const start = chapterIndices[i];
+      const end = (i + value < chapterIndices.length) ? chapterIndices[i + value] : convertedLines.length;
+      parts.push(convertedLines.slice(start, end).join('\n'));
+      const startNum = chapterNumbers[i];
+      const endNum = chapterNumbers[Math.min(i + value - 1, chapterNumbers.length - 1)];
+      partNames.push(`${prefix}${startNum}-${endNum}章_${splitFile.name}`);
+    }
+  } else if (mode === 'part') {
+    const perPart = Math.ceil(chapterIndices.length / value);
+    for (let i = 0; i < chapterIndices.length; i += perPart) {
+      const start = chapterIndices[i];
+      const end = (i + perPart < chapterIndices.length) ? chapterIndices[i + perPart] : convertedLines.length;
+      parts.push(convertedLines.slice(start, end).join('\n'));
+      const startNum = chapterNumbers[i];
+      const endNum = chapterNumbers[Math.min(i + perPart - 1, chapterNumbers.length - 1)];
+      partNames.push(`${prefix}${startNum}-${endNum}章_${splitFile.name}`);
+    }
+  } else if (mode === 'size') {
+    const targetBytes = value * 1024;
+    let current = [];
+    let currentBytes = 0;
+    let partIdx = 1;
+    for (const line of convertedLines) {
+      const lineBytes = new Blob([line]).size;
+      if (currentBytes + lineBytes > targetBytes && current.length > 0) {
+        parts.push(current.join('\n'));
+        partNames.push(`${prefix}${partIdx}部分_${splitFile.name}`);
+        current = [line]; currentBytes = lineBytes; partIdx++;
+      } else { current.push(line); currentBytes += lineBytes; }
+    }
+    if (current.length > 0) { parts.push(current.join('\n')); partNames.push(`${prefix}${partIdx}部分_${splitFile.name}`); }
+  } else if (mode === 'range') {
+    const rangeText = document.getElementById('splitRange').value.trim();
+    if (!rangeText) { resultBox.innerHTML = '<div class="result-item error"><div class="result-title">&#10060; 请输入拆分范围</div></div>'; return; }
+    const ranges = rangeText.split('\n').map(r => r.trim()).filter(r => r);
+    for (const rangeStr of ranges) {
+      let startNum, endNum;
+      if (/^(\d+)[\-~—](\d+)$/.test(rangeStr)) {
+        const m = rangeStr.match(/^(\d+)[\-~—](\d+)$/);
+        startNum = parseInt(m[1]); endNum = parseInt(m[2]);
+      } else if (/^(\d+)$/.test(rangeStr)) { startNum = endNum = parseInt(rangeStr); }
+      else { continue; }
+      let startIdx = -1, endIdx = -1;
+      for (let i = 0; i < chapterNumbers.length; i++) {
+        if (chapterNumbers[i] === startNum) startIdx = chapterIndices[i];
+        if (chapterNumbers[i] === endNum) {
+          endIdx = (i + 1 < chapterIndices.length) ? chapterIndices[i + 1] : convertedLines.length;
+        }
+      }
+      if (startIdx === -1) { for (let i = 0; i < chapterNumbers.length; i++) { if (chapterNumbers[i] >= startNum) { startIdx = chapterIndices[i]; break; } } }
+      if (endIdx === -1) { for (let i = chapterNumbers.length - 1; i >= 0; i--) { if (chapterNumbers[i] <= endNum) { endIdx = (i + 1 < chapterIndices.length) ? chapterIndices[i + 1] : convertedLines.length; break; } } }
+      if (startIdx !== -1 && endIdx !== -1 && startIdx < endIdx) {
+        parts.push(convertedLines.slice(startIdx, endIdx).join('\n'));
+        partNames.push(`${prefix}${startNum}-${endNum}章_${splitFile.name}`);
+      } else if (startIdx !== -1) {
+        parts.push(convertedLines.slice(startIdx).join('\n'));
+        partNames.push(`${prefix}${startNum}章起_${splitFile.name}`);
+      }
+    }
+  }
+  if (parts.length === 0) { resultBox.innerHTML = '<div class="result-item error"><div class="result-title">&#10060; 未能拆分出任何内容</div></div>'; return; }
+  let html = '';
+  for (let i = 0; i < parts.length; i++) {
+    const blob = new Blob([parts[i]], { type: 'text/plain;charset=utf-8' });
+    const name = sanitizeFilename(partNames[i] || `${prefix}${i+1}部分_${splitFile.name}`);
+    const btnId = 'dls_' + i + '_' + Math.random().toString(36).substr(2, 5);
+    window[btnId] = blob;
+    html += `<div class="result-item"><div class="result-title">&#128196; ${name}</div><div class="result-info">约 ${parts[i].split(/\r?\n/).length} 行</div><button class="download-link" onclick="downloadFile(window['${btnId}'],'${name}')">&#11015;&#65039; 下载</button></div>`;
+  }
+  resultBox.innerHTML = `<div style="margin-bottom:10px;font-weight:600;color:#2c3e50;">共拆分成 ${parts.length} 个文件</div>` + html;
+}
+
+function updateSplitUI() {
+  const mode = document.getElementById('splitMode').value;
+  const valueBox = document.getElementById('splitValueBox');
+  const rangeBox = document.getElementById('splitRangeBox');
+  const label = document.getElementById('splitLabel');
+  const input = document.getElementById('splitValue');
+  if (mode === 'range') { valueBox.style.display = 'none'; rangeBox.style.display = 'block'; }
+  else {
+    valueBox.style.display = 'block'; rangeBox.style.display = 'none';
+    if (mode === 'chapter') { label.textContent = '每几个章节拆成一个文件'; input.value = 50; }
+    else if (mode === 'size') { label.textContent = '每个文件大约多少 KB'; input.value = 500; }
+    else if (mode === 'part') { label.textContent = '平均分成几份'; input.value = 4; }
+  }
+}
+
+document.getElementById('chapterMode').addEventListener('change', function() {
+  document.getElementById('customRegexBox').style.display = this.value === 'custom' ? 'block' : 'none';
+  updatePreview();
+});
+
+// ======== 去水印功能 ========
+
+async function doRemoveWatermark() {
+  if (watermarkFiles.length === 0) { alert('请先选择文件'); return; }
+  
+  const headLines = parseInt(document.getElementById('watermarkHeadLines').value) || 0;
+  const tailLines = parseInt(document.getElementById('watermarkTailLines').value) || 0;
+  
+  if (headLines === 0 && tailLines === 0) { alert('请设置要删除的开头或末尾行数'); return; }
+  
+  const resultBox = document.getElementById('watermarkResult');
+  resultBox.innerHTML = '<div style="text-align:center;padding:20px;color:#64748b;">正在处理...</div>';
+  
+  let html = '';
+  let successCount = 0;
+  let failCount = 0;
+  let restoreCount = 0;
+  
+  for (const file of watermarkFiles) {
+    try {
+      const originalText = await file.text();
+      const originalSize = new Blob([originalText]).size;
+      
+      // 保存备份
+      watermarkBackup[file.name] = { originalText, originalSize };
+      
+      const lines = originalText.split(/\r?\n/);
+      
+      // 安全检查：删除行数不能超过总行数
+      if (headLines + tailLines >= lines.length) {
+        html += `<div class="result-item error">
+          <div class="result-title">&#9888;&#65039; ${file.name} 处理失败</div>
+          <div class="result-info">删除行数(${headLines}+${tailLines})超过文件总行数(${lines.length})，已自动跳过</div>
+        </div>`;
+        failCount++;
+        continue;
+      }
+      
+      // 删除开头和末尾的行
+      let processedLines;
+      if (tailLines === 0) {
+        processedLines = lines.slice(headLines);
+      } else {
+        processedLines = lines.slice(headLines, lines.length - tailLines);
+      }
+      const newText = processedLines.join('\n');
+      const newSize = new Blob([newText]).size;
+      
+      // 关键检查：处理后大小必须大于原文件的90%
+      const sizeRatio = (newSize / originalSize) * 100;
+      
+      if (sizeRatio < 90) {
+        // 恢复备份 - 拒绝输出，使用原始内容
+        const backup = watermarkBackup[file.name];
+        const safeName = sanitizeFilename('[已恢复]_' + file.name);
+        const blob = new Blob([backup.originalText], { type: 'text/plain;charset=utf-8' });
+        const btnId = 'dlw_' + Math.random().toString(36).substr(2, 9);
+        window[btnId] = blob;
+        
+        html += `<div class="result-item error">
+          <div class="result-title">&#128683; ${file.name} 已自动恢复备份</div>
+          <div class="result-info">处理后仅剩余 ${sizeRatio.toFixed(1)}%（低于90%安全线）</div>
+          <div class="result-info" style="color:#dc2626;margin-top:4px;">已自动恢复原始文件，请检查删除行数设置</div>
+          <button class="download-link" onclick="downloadFile(window['${btnId}'],'${safeName}')">&#11015;&#65039; 下载原始文件 ${safeName}</button>
+        </div>`;
+        restoreCount++;
+        continue;
+      }
+      
+      // 处理成功
+      const safeName = sanitizeWatermarkName('[去水印]_' + file.name);
+      const blob = new Blob([newText], { type: 'text/plain;charset=utf-8' });
+      const btnId = 'dlw_' + Math.random().toString(36).substr(2, 9);
+      window[btnId] = blob;
+      
+      html += `<div class="result-item">
+        <div class="result-title">&#9989; ${file.name} 处理成功</div>
+        <div class="result-info">删除开头 ${headLines} 行 + 末尾 ${tailLines} 行 | 剩余 ${sizeRatio.toFixed(1)}%</div>
+        <div class="result-info">原 ${lines.length} 行 &#8594; 剩余 ${processedLines.length} 行</div>
+        <button class="download-link" onclick="downloadFile(window['${btnId}'],'${safeName}')">&#11015;&#65039; 下载 ${safeName}</button>
+      </div>`;
+      successCount++;
+      
+    } catch (err) {
+      html += `<div class="result-item error">
+        <div class="result-title">&#10060; ${file.name} 修改失败</div>
+        <div class="result-info">错误信息：${err.message}</div>
+        <div class="result-info" style="color:#dc2626;margin-top:4px;">文件未修改，请重新尝试</div>
+      </div>`;
+      failCount++;
+    }
+  }
+  
+  // 汇总信息
+  let summaryColor = failCount > 0 || restoreCount > 0 ? '#dc2626' : '#059669';
+  let summaryIcon = failCount > 0 || restoreCount > 0 ? '&#9888;&#65039;' : '&#9989;';
+  html = `<div style="margin-bottom:12px;padding:10px;background:#f0fdf4;border-radius:8px;color:${summaryColor};font-weight:600;font-size:14px;">
+    ${summaryIcon} 处理完成：成功 ${successCount} 个${restoreCount > 0 ? ' | 已恢复 ' + restoreCount + ' 个' : ''}${failCount > 0 ? ' | 失败 ' + failCount + ' 个' : ''}
+  </div>` + html;
+  
+  if (restoreCount > 0) {
+    html += `<div class="tip" style="background:#fef2f2;color:#991b1b;">&#128226; 警告：部分文件因删除后剩余内容低于90%已被自动恢复。建议减少删除行数或检查文件内容。</div>`;
+  }
+  if (failCount > 0) {
+    html += `<div class="tip" style="background:#fef2f2;color:#991b1b;">&#128226; 部分文件处理失败，原始文件未受影响，请检查文件后重试。</div>`;
+  }
+  
+  resultBox.innerHTML = html;
+}
+
+async function doCleanGarbage() {
+  if (garbageFiles.length === 0) { alert('请先选择文件'); return; }
+  
+  const patterns = getGarbageRegex();
+  if (patterns.length === 0) { alert('请至少选择一种要清理的乱码类型'); return; }
+  
+  const resultBox = document.getElementById('garbageResult');
+  resultBox.innerHTML = '<div style="text-align:center;padding:20px;color:#64748b;">正在扫描并清理乱码...</div>';
+  
+  let html = '';
+  let successCount = 0;
+  let failCount = 0;
+  let restoreCount = 0;
+  let totalCleaned = 0;
+  
+  for (const file of garbageFiles) {
+    try {
+      const originalText = await file.text();
+      const originalSize = new Blob([originalText]).size;
+      
+      // 保存备份
+      garbageBackup[file.name] = { originalText, originalSize };
+      
+      // 扫描乱码
+      const scanResults = scanGarbageChars(originalText);
+      
+      if (scanResults.length === 0) {
+        // 没有乱码，直接输出原文件
+        const safeName = sanitizeFilename('[无乱码]_' + file.name);
+        const blob = new Blob([originalText], { type: 'text/plain;charset=utf-8' });
+        const btnId = 'dlg_' + Math.random().toString(36).substr(2, 9);
+        window[btnId] = blob;
+        
+        html += `<div class="result-item">
+          <div class="result-title">&#9989; ${file.name} 未发现乱码</div>
+          <div class="result-info">文件很干净，无需清理</div>
+          <button class="download-link" onclick="downloadFile(window['${btnId}'],'${safeName}')">&#11015;&#65039; 下载原文件 ${safeName}</button>
+        </div>`;
+        successCount++;
+        continue;
+      }
+      
+      // 执行清理
+      const combinedRegex = new RegExp('(' + patterns.join('|') + ')', 'g');
+      const newText = originalText.replace(combinedRegex, '');
+      const newSize = new Blob([newText]).size;
+      
+      // 关键检查：处理后大小必须大于原文件的90%（乱码通常很少，但如果超过10%说明可能误删了）
+      const sizeRatio = (newSize / originalSize) * 100;
+      
+      if (sizeRatio < 90) {
+        // 恢复备份 - 删除内容过多，可能误删了正常内容
+        const backup = garbageBackup[file.name];
+        const safeName = sanitizeFilename('[已恢复]_' + file.name);
+        const blob = new Blob([backup.originalText], { type: 'text/plain;charset=utf-8' });
+        const btnId = 'dlg_' + Math.random().toString(36).substr(2, 9);
+        window[btnId] = blob;
+        
+        html += `<div class="result-item error">
+          <div class="result-title">&#128683; ${file.name} 已自动恢复备份</div>
+          <div class="result-info">清理后仅剩余 ${sizeRatio.toFixed(1)}%（低于90%安全线）</div>
+          <div class="result-info">检测到 ${scanResults.length} 个疑似乱码字符，但删除量过大</div>
+          <div class="result-info" style="color:#dc2626;margin-top:4px;">已自动恢复原始文件，请手动检查文件编码</div>
+          <button class="download-link" onclick="downloadFile(window['${btnId}'],'${safeName}')">&#11015;&#65039; 下载原始文件 ${safeName}</button>
+        </div>`;
+        restoreCount++;
+        continue;
+      }
+      
+      // 清理成功
+      totalCleaned += scanResults.length;
+      const safeName = sanitizeFilename('[清乱码]_' + file.name);
+      const blob = new Blob([newText], { type: 'text/plain;charset=utf-8' });
+      const btnId = 'dlg_' + Math.random().toString(36).substr(2, 9);
+      window[btnId] = blob;
+      
+      // 分类统计
+      const fffdCount = scanResults.filter(r => r.category === 'fffd').length;
+      const replCount = scanResults.filter(r => r.category === 'replacement').length;
+      const ctrlCount = scanResults.filter(r => r.category === 'control').length;
+      const bidiCount = scanResults.filter(r => r.category === 'bidi').length;
+      const fwCount = scanResults.filter(r => r.category === 'fullwidth').length;
+      
+      let statsHtml = '';
+      if (fffdCount > 0) statsHtml += `<span style="color:#ef4444;">&#65533;替换字符 ${fffdCount}个</span> `;
+      if (replCount > 0) statsHtml += `<span style="color:#ca8a04;">替代符 ${replCount}个</span> `;
+      if (ctrlCount > 0) statsHtml += `<span style="color:#3b82f6;">控制符 ${ctrlCount}个</span> `;
+      if (bidiCount > 0) statsHtml += `<span style="color:#16a34a;">零宽字符 ${bidiCount}个</span> `;
+      if (fwCount > 0) statsHtml += `<span style="color:#9333ea;">全角问号 ${fwCount}个</span> `;
+      
+      html += `<div class="result-item">
+        <div class="result-title">&#9989; ${file.name} 清理成功</div>
+        <div class="result-info">共清理 ${scanResults.length} 个乱码字符 | 剩余 ${sizeRatio.toFixed(1)}%</div>
+        <div class="result-info" style="margin-top:4px;">${statsHtml}</div>
+        <button class="download-link" onclick="downloadFile(window['${btnId}'],'${safeName}')">&#11015;&#65039; 下载 ${safeName}</button>
+      </div>`;
+      successCount++;
+      
+    } catch (err) {
+      html += `<div class="result-item error">
+        <div class="result-title">&#10060; ${file.name} 修改失败</div>
+        <div class="result-info">错误信息：${err.message}</div>
+        <div class="result-info" style="color:#dc2626;margin-top:4px;">文件未修改，请检查文件后重新尝试</div>
+      </div>`;
+      failCount++;
+    }
+  }
+  
+  // 汇总信息
+  let summaryColor = failCount > 0 || restoreCount > 0 ? '#dc2626' : '#059669';
+  let summaryIcon = failCount > 0 || restoreCount > 0 ? '&#9888;&#65039;' : '&#9989;';
+  html = `<div style="margin-bottom:12px;padding:10px;background:#f0fdf4;border-radius:8px;color:${summaryColor};font-weight:600;font-size:14px;">
+    ${summaryIcon} 处理完成：成功 ${successCount} 个${restoreCount > 0 ? ' | 已恢复 ' + restoreCount + ' 个' : ''}${failCount > 0 ? ' | 失败 ' + failCount + ' 个' : ''}${totalCleaned > 0 ? ' | 共清理 ' + totalCleaned + ' 个乱码字符' : ''}
+  </div>` + html;
+  
+  if (restoreCount > 0) {
+    html += `<div class="tip" style="background:#fef2f2;color:#991b1b;">&#128226; 警告：部分文件因清理后内容变动超过10%已被自动恢复。这通常意味着文件中可能包含大量疑似乱码的正常字符，建议手动检查。</div>`;
+  }
+  if (failCount > 0) {
+    html += `<div class="tip" style="background:#fef2f2;color:#991b1b;">&#128226; 部分文件处理失败，原始文件未受影响，请检查文件后重新尝试。</div>`;
+  }
+  if (totalCleaned > 0 && failCount === 0 && restoreCount === 0) {
+    html += `<div class="tip">&#128161; 正常半角问号 ? (U+003F) 不会被删除。如仍有显示异常，可能是字体渲染问题。</div>`;
+  }
+  
+  resultBox.innerHTML = html;
+}
+
+function sanitizeWatermarkName(name) {
+  return name
+    .replace(/[\\\/:*?"<>|]/g, '_')
+    .replace(/[\u201C\u201D\u2018\u2019\u300A\u300B\u3008\u3009]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+// ======== EPUB生成功能 ========
+
+function parseChapters(text, mode) {
+  const lines = text.split(/\r?\n/);
+  let detectMode = mode;
+  if (mode === 'auto') {
+    const detected = detectChapterPattern(lines);
+    detectMode = detected ? detected.name : 'prefix';
+  }
+  
+  const chapters = [];
+  let currentTitle = '前言';
+  let currentContent = [];
+  let chapterIndex = 0;
+  
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    const t = line.trim();
+    if (t.length > 50) {
+      currentContent.push(line);
+      continue;
+    }
+    
+    let isChapter = false;
+    let chapterTitle = '';
+    
+    // 检测分卷
+    const volumeMatch = t.match(/^第\s*(\d+|[一二三四五六七八九十百千万]+)\s*[卷篇部]/);
+    
+    switch(detectMode) {
+      case 'bracket':
+        const bm = t.match(/^[[\uFF3B\u3014](\d+)[\]\uFF3D\u3015]\s*(.*)/);
+        if (bm) { isChapter = true; chapterTitle = `第${bm[1]}章${bm[2] ? ' ' + bm[2] : ''}`; }
+        break;
+      case 'square':
+        const sm = t.match(/^[\u25a0\u25a1\u963f\u25aa\u25ab\u3000]?\s*(\d+)[\.\u3001\s]+(.*)/);
+        if (sm) { isChapter = true; chapterTitle = `第${sm[1]}章${sm[2] ? ' ' + sm[2] : ''}`; }
+        break;
+      case 'prefix':
+        const pm = t.match(/^第\s*(\d+)\s*[章卷节集回]\s*(.*)/);
+        if (pm) { isChapter = true; chapterTitle = `第${pm[1]}章${pm[2] ? ' ' + pm[2] : ''}`; }
+        break;
+      case 'number':
+        const nm = t.match(/^(\d+)[\.\u3001\s]+(.*)/);
+        if (nm) { isChapter = true; chapterTitle = `第${nm[1]}章${nm[2] ? ' ' + nm[2] : ''}`; }
+        break;
+      case 'volume':
+        const vm = t.match(/^第\s*(\d+)\s*卷\s*第\s*(\d+)\s*章\s*(.*)/);
+        if (vm) { isChapter = true; chapterTitle = `第${vm[1]}卷 第${vm[2]}章${vm[3] ? ' ' + vm[3] : ''}`; }
+        break;
+    }
+    
+    if (isChapter && chapterTitle) {
+      if (currentContent.length > 0 || chapterIndex === 0) {
+        if (chapterIndex > 0 || currentContent.length > 0) {
+          chapters.push({
+            title: currentTitle,
+            content: currentContent.join('\n'),
+            index: chapterIndex
+          });
+        }
+      }
+      currentTitle = chapterTitle;
+      currentContent = [];
+      chapterIndex++;
+    } else {
+      currentContent.push(line);
+    }
+  }
+  
+  // 添加最后一章
+  if (currentContent.length > 0 || chapters.length === 0) {
+    chapters.push({
+      title: currentTitle,
+      content: currentContent.join('\n'),
+      index: chapterIndex
+    });
+  }
+  
+  return chapters;
+}
+
+function textToHtml(text, indent, spacing, fontSize) {
+  const lines = text.split(/\r?\n/);
+  const paragraphs = [];
+  let currentPara = '';
+  
+  for (const line of lines) {
+    const trimmed = line.trim();
+    if (trimmed === '') {
+      if (currentPara) {
+        paragraphs.push(currentPara);
+        currentPara = '';
+      }
+    } else {
+      currentPara += trimmed;
+    }
+  }
+  if (currentPara) paragraphs.push(currentPara);
+  
+  const indentStyle = indent ? 'text-indent: 2em;' : '';
+  const spacingStyle = spacing ? 'margin-bottom: 0.8em;' : '';
+  
+  return paragraphs.map(p => {
+    const escaped = escapeHtml(p);
+    return `<p style="${indentStyle}${spacingStyle}">${escaped}</p>`;
+  }).join('\n');
+}
+
+async function generateEpub() {
+  if (!epubFile) { alert('请先选择TXT文件'); return; }
+  
+  const title = document.getElementById('epubTitle').value || epubFile.name.replace(/\.txt$/i, '');
+  const author = document.getElementById('epubAuthor').value || '未知作者';
+  const chapterMode = document.getElementById('epubChapterMode').value;
+  const indent = document.getElementById('epubIndent').checked;
+  const spacing = document.getElementById('epubParagraphSpacing').checked;
+  const chapterPage = document.getElementById('epubChapterPage').checked;
+  const fontSize = document.getElementById('epubFontSize').value;
+  
+  const resultBox = document.getElementById('epubResult');
+  resultBox.innerHTML = '<div style="text-align:center;padding:20px;color:#8b5cf6;">正在生成EPUB电子书...</div>';
+  
+  try {
+    const text = await epubFile.text();
+    const chapters = parseChapters(text, chapterMode);
+    
+    if (chapters.length === 0) {
+      resultBox.innerHTML = '<div class="result-item error"><div class="result-title">&#10060; 未识别到章节</div><div class="result-info">请尝试更换章节识别模式</div></div>';
+      return;
+    }
+    
+    const zip = new JSZip();
+    const uuid = generateUUID();
+    const now = new Date().toISOString().replace(/\.\d{3}Z$/, 'Z');
+    
+    // mimetype
+    zip.file('mimetype', 'application/epub+zip', { compression: 'STORE' });
+    
+    // META-INF/container.xml
+    zip.folder('META-INF').file('container.xml', `<?xml version="1.0" encoding="UTF-8"?>
+<container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container">
+  <rootfiles>
+    <rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/>
+  </rootfiles>
+</container>`);
+    
+    // 样式CSS
+    const indentRule = indent ? 'p { text-indent: 2em; }' : '';
+    const spacingRule = spacing ? 'p { margin-bottom: 0.8em; }' : '';
+    const pageBreakRule = chapterPage ? 'h1 { page-break-before: always; } .chapter:first-child h1 { page-break-before: auto; }' : '';
+    
+    const css = `@namespace epub "http://www.idpf.org/2007/ops";
+body {
+  font-family: "Noto Serif SC", "Source Han Serif SC", "SimSun", serif;
+  font-size: ${fontSize};
+  line-height: 1.8;
+  color: #333;
+  margin: 0;
+  padding: 1em;
+}
+h1 {
+  font-size: 1.5em;
+  text-align: center;
+  margin: 1.5em 0 1em;
+  color: #222;
+  font-weight: bold;
+}
+h2 {
+  font-size: 1.3em;
+  margin: 1.2em 0 0.8em;
+  color: #333;
+}
+p {
+  margin: 0.3em 0;
+}
+${indentRule}
+${spacingRule}
+${pageBreakRule}
+.chapter { margin-bottom: 2em; }
+.toc-item { margin: 0.5em 0; }
+.toc-item a { color: #333; text-decoration: none; }
+.toc-item a:hover { color: #8b5cf6; }
+`;
+    
+    // 生成章节文件
+    const manifestItems = [];
+    const spineItems = [];
+    const tocItems = [];
+    const chapterFiles = [];
+    
+    // 封面页
+    let coverHtml = '';
+    if (epubCoverImage) {
+      // 提取base64数据
+      const coverDataMatch = epubCoverImage.match(/^data:image\/(\w+);base64,(.+)$/);
+      if (coverDataMatch) {
+        const coverExt = coverDataMatch[1] === 'jpeg' ? 'jpg' : coverDataMatch[1];
+        const coverData = coverDataMatch[2];
+        zip.file(`OEBPS/cover.${coverExt}`, coverData, { base64: true });
+        manifestItems.push(`<item id="cover-image" href="cover.${coverExt}" media-type="image/${coverExt === 'jpg' ? 'jpeg' : coverExt}"/>`);
+        coverHtml = `<div style="text-align:center;padding-top:2em;"><img src="cover.${coverExt}" style="max-width:100%;height:auto;" alt="封面"/></div>`;
+      }
+    }
+    
+    // 封面XHTML
+    const coverXhtml = `<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops">
+<head>
+  <meta charset="UTF-8"/>
+  <title>${escapeXml(title)}</title>
+  <link rel="stylesheet" type="text/css" href="styles.css"/>
+</head>
+<body>
+  <section epub:type="cover">
+    <h1 style="text-align:center;margin-top:2em;font-size:2em;">${escapeXml(title)}</h1>
+    <p style="text-align:center;color:#666;margin-top:1em;">${escapeXml(author)} 著</p>
+    ${coverHtml}
+  </section>
+</body>
+</html>`;
+    
+    zip.file('OEBPS/cover.xhtml', coverXhtml);
+    manifestItems.push('<item id="cover" href="cover.xhtml" media-type="application/xhtml+xml"/>');
+    spineItems.push('<itemref idref="cover" linear="no"/>');
+    
+    // 目录页
+    let tocHtmlBody = '<h1>目录</h1>\n';
+    chapters.forEach((ch, idx) => {
+      const fileName = `chapter${String(idx).padStart(4, '0')}.xhtml`;
+      tocHtmlBody += `<div class="toc-item"><a href="${fileName}">${escapeXml(ch.title)}</a></div>\n`;
+    });
+    
+    const tocXhtml = `<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops">
+<head>
+  <meta charset="UTF-8"/>
+  <title>目录 - ${escapeXml(title)}</title>
+  <link rel="stylesheet" type="text/css" href="styles.css"/>
+</head>
+<body>
+  <nav epub:type="toc" id="toc">
+    ${tocHtmlBody}
+  </nav>
+</body>
+</html>`;
+    
+    zip.file('OEBPS/toc.xhtml', tocXhtml);
+    manifestItems.push('<item id="toc" href="toc.xhtml" media-type="application/xhtml+xml" properties="nav"/>');
+    spineItems.push('<itemref idref="toc"/>');
+    
+    // NCX目录（兼容旧设备）
+    let ncxNavPoints = '';
+    chapters.forEach((ch, idx) => {
+      const fileName = `chapter${String(idx).padStart(4, '0')}.xhtml`;
+      ncxNavPoints += `
+    <navPoint id="navPoint-${idx+3}" playOrder="${idx+3}">
+      <navLabel><text>${escapeXml(ch.title)}</text></navLabel>
+      <content src="${fileName}"/>
+    </navPoint>`;
+    });
+    
+    const ncx = `<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE ncx PUBLIC "-//NISO//DTD ncx 2005-1//EN" "http://www.daisy.org/z3986/2005/ncx-2005-1.dtd">
+<ncx xmlns="http://www.daisy.org/z3986/2005/ncx/" version="2005-1">
+  <head>
+    <meta name="dtb:uid" content="urn:uuid:${uuid}"/>
+    <meta name="dtb:depth" content="1"/>
+    <meta name="dtb:totalPageCount" content="0"/>
+    <meta name="dtb:maxPageNumber" content="0"/>
+  </head>
+  <docTitle><text>${escapeXml(title)}</text></docTitle>
+  <navMap>
+    <navPoint id="navPoint-1" playOrder="1">
+      <navLabel><text>封面</text></navLabel>
+      <content src="cover.xhtml"/>
+    </navPoint>
+    <navPoint id="navPoint-2" playOrder="2">
+      <navLabel><text>目录</text></navLabel>
+      <content src="toc.xhtml"/>
+    </navPoint>${ncxNavPoints}
+  </navMap>
+</ncx>`;
+    
+    zip.file('OEBPS/toc.ncx', ncx);
+    manifestItems.push('<item id="ncx" href="toc.ncx" media-type="application/x-dtbncx+xml"/>');
+    
+    // 生成各章节
+    chapters.forEach((ch, idx) => {
+      const fileName = `chapter${String(idx).padStart(4, '0')}.xhtml`;
+      const htmlContent = textToHtml(ch.content, indent, spacing, fontSize);
+      
+      const chapterXhtml = `<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops">
+<head>
+  <meta charset="UTF-8"/>
+  <title>${escapeXml(ch.title)} - ${escapeXml(title)}</title>
+  <link rel="stylesheet" type="text/css" href="styles.css"/>
+</head>
+<body>
+  <section class="chapter" epub:type="chapter">
+    <h1>${escapeXml(ch.title)}</h1>
+    ${htmlContent}
+  </section>
+</body>
+</html>`;
+      
+      zip.file(`OEBPS/${fileName}`, chapterXhtml);
+      manifestItems.push(`<item id="chap${idx}" href="${fileName}" media-type="application/xhtml+xml"/>`);
+      spineItems.push(`<itemref idref="chap${idx}"/>`);
+      tocItems.push(ch.title);
+    });
+    
+    // content.opf
+    const hasCover = epubCoverImage ? ' properties="cover-image"' : '';
+    const opf = `<?xml version="1.0" encoding="UTF-8"?>
+<package version="3.0" xmlns="http://www.idpf.org/2007/opf" unique-identifier="pub-id">
+  <metadata xmlns:dc="http://purl.org/dc/elements/1.1/">
+    <dc:identifier id="pub-id">urn:uuid:${uuid}</dc:identifier>
+    <dc:title>${escapeXml(title)}</dc:title>
+    <dc:creator>${escapeXml(author)}</dc:creator>
+    <dc:language>zh-CN</dc:language>
+    <dc:date>${now.split('T')[0]}</dc:date>
+    <meta property="dcterms:modified">${now}</meta>
+    <meta name="cover" content="cover-image"/>
+  </metadata>
+  <manifest>
+    <item id="css" href="styles.css" media-type="text/css"/>
+${manifestItems.join('\n')}
+  </manifest>
+  <spine toc="ncx">
+${spineItems.join('\n')}
+  </spine>
+  <guide>
+    <reference type="cover" title="封面" href="cover.xhtml"/>
+    <reference type="toc" title="目录" href="toc.xhtml"/>
+  </guide>
+</package>`;
+    
+    zip.file('OEBPS/content.opf', opf);
+    zip.file('OEBPS/styles.css', css);
+    
+    // 生成EPUB文件
+    const blob = await zip.generateAsync({ type: 'blob', mimeType: 'application/epub+zip' });
+    const safeName = sanitizeFilename(title) + '.epub';
+    
+    downloadFile(blob, safeName);
+    
+    resultBox.innerHTML = `<div class="result-item">
+      <div class="result-title">&#9989; EPUB生成成功</div>
+      <div class="result-info">书名：${escapeHtml(title)} | 作者：${escapeHtml(author)} | 共 ${chapters.length} 章</div>
+      <div class="result-info" style="margin-top:6px;color:#8b5cf6;font-weight:600;">文件已自动下载：${safeName}</div>
+      <div class="tip" style="margin-top:10px;">&#128161; 可用微信读书、多看阅读、掌阅、Kindle等阅读器打开</div>
+    </div>`;
+    
+  } catch (err) {
+    resultBox.innerHTML = `<div class="result-item error">
+      <div class="result-title">&#10060; EPUB生成失败</div>
+      <div class="result-info">${err.message}</div>
+    </div>`;
+    console.error(err);
+  }
+}
+
+function generateUUID() {
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function(c) {
+    const r = Math.random() * 16 | 0;
+    const v = c === 'x' ? r : (r & 0x3 | 0x8);
+    return v.toString(16);
+  });
+}
+
+function escapeXml(text) {
+  return text.replace(/&/g, '&amp;')
+             .replace(/</g, '&lt;')
+             .replace(/>/g, '&gt;')
+             .replace(/"/g, '&quot;')
+             .replace(/'/g, '&apos;');
+}
+</script>
+
+</body>
+</html>
